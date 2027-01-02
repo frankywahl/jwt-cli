@@ -56,25 +56,28 @@ of a 3 part response:
 			token = strings.TrimSpace(string(stdIn))
 		}
 
+		// For inspection, verify the signature independently of the time window.
 		token, err := jwt.Parse(token, func(token *jwt.Token) (any, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
 
 			return []byte(secret), nil
-		})
-		if err != nil {
-			if !errors.Is(err, jwt.ErrSignatureInvalid) {
-				return err
-			}
+		}, jwt.WithoutClaimsValidation())
+		if err != nil && !errors.Is(err, jwt.ErrSignatureInvalid) {
+			return err
 		}
 
+		isActive, err := active(token.Claims)
+		if err != nil {
+			return err
+		}
 		result := map[string]any{}
+		result["active"] = isActive
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if ok {
 			cls := map[string]any{}
 			maps.Copy(cls, claims)
-			result["active"] = active(cls["nbf"], cls["exp"])
 
 			for _, tc := range []string{"exp", "nbf", "iat"} { // https://tools.ietf.org/html/rfc7519#section-4.1
 				if unix, ok := cls[tc].(float64); ok {
@@ -84,11 +87,7 @@ of a 3 part response:
 			}
 			result["payload"] = cls
 		}
-		if token.Valid {
-			result["signature"] = true
-		} else {
-			result["signature"] = false
-		}
+		result["signature"] = token.Valid
 		result["header"] = token.Header
 
 		if err := print(result); err != nil {
@@ -106,18 +105,15 @@ func init() {
 	rootCmd.AddCommand(decodeCmd)
 }
 
-func active(nbf, exp any) bool {
-	if unix, ok := nbf.(float64); ok {
-		t := time.Unix(int64(unix), 0)
-		if time.Now().Before(t) {
-			return false
-		}
+func active(claims jwt.Claims) (bool, error) {
+	nbf, err := claims.GetNotBefore()
+	if err != nil {
+		return false, err
 	}
-	if unix, ok := exp.(float64); ok {
-		t := time.Unix(int64(unix), 0)
-		if time.Now().After(t) {
-			return false
-		}
+	exp, err := claims.GetExpirationTime()
+	if err != nil {
+		return false, err
 	}
-	return true
+	now := time.Now()
+	return (nbf == nil || !now.Before(nbf.Time)) && (exp == nil || now.Before(exp.Time)), nil
 }
