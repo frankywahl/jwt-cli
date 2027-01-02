@@ -62,7 +62,7 @@ Example:
 			data = string(stdIn)
 		}
 
-		var dataJSON map[string]interface{}
+		var dataJSON map[string]any
 		if err := json.Unmarshal([]byte(data), &dataJSON); err != nil {
 			return fmt.Errorf("could not unmarshal the data: %w", err)
 		}

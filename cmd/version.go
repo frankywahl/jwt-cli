@@ -54,7 +54,7 @@ func newVersionCommand() *cobra.Command {
 
 	funcMap := template.FuncMap{
 		// The name "title" is what the function will be called in the template text.
-		"json": func(i interface{}) (string, error) {
+		"json": func(i any) (string, error) {
 			b, err := json.Marshal(i)
 			if err != nil {
 				return "", fmt.Errorf("could not marshal data: %w", err)

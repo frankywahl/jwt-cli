@@ -23,6 +23,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -55,7 +56,7 @@ of a 3 part response:
 			token = strings.TrimSpace(string(stdIn))
 		}
 
-		token, err := jwt.Parse(token, func(token *jwt.Token) (interface{}, error) {
+		token, err := jwt.Parse(token, func(token *jwt.Token) (any, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
@@ -68,13 +69,11 @@ of a 3 part response:
 			}
 		}
 
-		result := map[string]interface{}{}
+		result := map[string]any{}
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if ok {
-			cls := map[string]interface{}{}
-			for k, v := range claims {
-				cls[k] = v
-			}
+			cls := map[string]any{}
+			maps.Copy(cls, claims)
 			result["active"] = active(cls["nbf"], cls["exp"])
 
 			for _, tc := range []string{"exp", "nbf", "iat"} { // https://tools.ietf.org/html/rfc7519#section-4.1
@@ -107,7 +106,7 @@ func init() {
 	rootCmd.AddCommand(decodeCmd)
 }
 
-func active(nbf, exp interface{}) bool {
+func active(nbf, exp any) bool {
 	if unix, ok := nbf.(float64); ok {
 		t := time.Unix(int64(unix), 0)
 		if time.Now().Before(t) {

@@ -120,7 +120,7 @@ func readFromStdIn() ([]byte, error) {
 }
 
 // print outputs a JSON marshal dump to the output
-func print(result map[string]interface{}) error {
+func print(result map[string]any) error {
 	output, err := json.Marshal(result)
 	if err != nil {
 		return fmt.Errorf("could not marhsal result: %w", err)
