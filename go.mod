@@ -1,6 +1,6 @@
 module github.com/frankywahl/jwt-cli
 
-go 1.25.0
+go 1.27
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
